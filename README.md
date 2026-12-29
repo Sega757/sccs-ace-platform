@@ -1,7 +1,6 @@
 # SCCS ACE Platform
 
-[![CI](https://github.com/Sega757/sccs-ace-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/Sega757/sccs-ace-platform/actions/workflows/ci.yml)
-![License](https://img.shields.io/badge/license-MIT-blue)
+
 
 A three-plane reference implementation of the **SCCS** (Sovereign Cognitive Control System) idea: a
 generative layer is gated by a deterministic **Reality Filter** that sterilizes outlier-heavy telemetry
