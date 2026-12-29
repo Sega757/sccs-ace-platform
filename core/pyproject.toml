@@ -1,0 +1,50 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sccs-core"
+version = "3.2.0"
+description = "SCCS Reality Filter: Huber-loss telemetry sterilization with Ed25519-signed Knowledge Objects over gRPC"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+  "grpcio>=1.62",
+  "grpcio-health-checking>=1.62",
+  "protobuf>=4.25",
+  "numpy>=1.26",
+  "cryptography>=42",
+  "psycopg2-binary>=2.9.9",
+]
+
+[project.optional-dependencies]
+dev = [
+  "grpcio-tools>=1.62",
+  "pytest>=8",
+  "ruff>=0.5",
+]
+
+[project.scripts]
+sccs-core = "sccs_core.chronos_nexus:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+sccs_core = ["generated/*.py"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+extend-exclude = ["src/sccs_core/generated"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S"]
+ignore = ["S101"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S"]

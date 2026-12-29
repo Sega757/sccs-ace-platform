@@ -1,0 +1,102 @@
+# Local / single-host stack.   Usage:  cp .env.example .env  &&  docker compose up -d --build
+# All published ports are bound to 127.0.0.1; put a reverse proxy with TLS in front for real use.
+name: sccs-ace-platform
+
+x-backend-build: &backend-build
+  context: .
+  dockerfile: backend/Dockerfile
+
+x-backend-env: &backend-env
+  NODE_ENV: production
+  PORT: 3000
+  DATABASE_URL: postgresql://${POSTGRES_USER:-sccs_user}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-sccs_db}
+  REDIS_URL: redis://redis:6379
+  CHRONOS_GRPC_HOST: core:50051
+  CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080}
+  ADMIN_API_KEY: ${ADMIN_API_KEY:-}
+  HUBER_DELTA: ${HUBER_DELTA:-1.35}
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-sccs_db}
+      POSTGRES_USER: ${POSTGRES_USER:-sccs_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      # Demo content. Remove this line to start with an empty database.
+      - ./database/seeds.sql:/docker-entrypoint-initdb.d/02-seeds.sql:ro
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  core:
+    build:
+      context: .
+      dockerfile: core/Dockerfile
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      SIMULATED_DROP_RATE: ${SIMULATED_DROP_RATE:-0.0}
+    volumes:
+      - corekeys:/var/lib/sccs/keys # Ed25519 signing key must survive restarts
+    restart: unless-stopped
+
+  backend:
+    build: *backend-build
+    environment: *backend-env
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      core: { condition: service_healthy }
+    restart: unless-stopped
+
+  # Background jobs (BullMQ). Same image as the API, different command.
+  worker:
+    build: *backend-build
+    command: ["node", "src/worker.js"]
+    environment: *backend-env
+    healthcheck:
+      disable: true
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:3000/api}
+    environment:
+      API_URL: http://backend:3000/api # server-side rendering talks to the backend directly
+    ports:
+      - "127.0.0.1:8080:3000"
+    depends_on:
+      backend: { condition: service_healthy }
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  redisdata:
+  corekeys:
