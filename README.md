@@ -130,6 +130,4 @@ See [`.env.example`](.env.example). Notable variables:
 └── docker-compose.yml
 ```
 
-## License
 
-[MIT](LICENSE)
